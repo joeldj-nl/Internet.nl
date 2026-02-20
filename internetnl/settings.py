@@ -91,7 +91,32 @@ HAS_ACCESSIBILITY_PAGE = get_boolean_env("HAS_ACCESSIBILITY_PAGE", True)
 # # Used for scanning as well as allowed hosts, use for example your own server IP address:
 IPV6_TEST_ADDR = getenv("IPV6_TEST_ADDR", "::1")
 CONN_TEST_DOMAIN = getenv("CONN_TEST_DOMAIN", "internet.nl")
-SMTP_EHLO_DOMAIN = getenv("SMTP_EHLO_DOMAIN", "internet.nl")  # MUST be ASCII; A-label for IDNs (i.e., xn--)
+SMTP_EHLO_DOMAIN = getenv("SMTP_EHLO_DOMAIN", "internet.nl")  # MUST be ASCII, FQDN; A-label for IDNs (i.e., xn--)
+# Modern SMTP servers (e.g., Postfix with reject_invalid_helo_hostname) require an FQDN in the EHLO
+# command.  A bare hostname without a dot (e.g. "myhost") is not a valid FQDN per RFC 5321 and will
+# be rejected by strict servers.  Fall back to the system FQDN and emit a warning so operators are
+# informed of the misconfiguration.
+
+
+def _is_valid_ehlo_fqdn(domain):
+    """Return True if domain has at least two non-empty labels (i.e. looks like a valid FQDN)."""
+    labels = domain.rstrip(".").split(".")
+    return len(labels) >= 2 and all(labels)
+
+
+if not _is_valid_ehlo_fqdn(SMTP_EHLO_DOMAIN):
+    _smtp_ehlo_fallback = socket.getfqdn()
+    if not _is_valid_ehlo_fqdn(_smtp_ehlo_fallback):
+        _smtp_ehlo_fallback = "localhost.localdomain"
+    log.warning(
+        "SMTP_EHLO_DOMAIN '%s' is not a fully qualified domain name (FQDN). "
+        "Modern SMTP servers require an FQDN in the EHLO command. "
+        "Falling back to '%s'. "
+        "Please set SMTP_EHLO_DOMAIN to the deployment's FQDN (e.g. 'example.nl').",
+        SMTP_EHLO_DOMAIN,
+        _smtp_ehlo_fallback,
+    )
+    SMTP_EHLO_DOMAIN = _smtp_ehlo_fallback
 
 # Features
 # # Checks
