@@ -1579,7 +1579,9 @@ def starttls_sock_setup(conn):
     #    S: 250-mail.imc.org touches your hand gently for a moment
     #    S: 250-8BITMIME
     #    S: 250 DSN
-    tries_left = conn.tries
+    # Allow one extra attempt for temporary SMTP greeting errors (e.g. strict
+    # per-IP connection throttling) before giving up on STARTTLS.
+    tries_left = conn.tries + 1
     retry = True
     while retry and tries_left > 0:
         retry = False
